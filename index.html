@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kafa Topu 2D - Süper Lig Sezonu</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Outfit (modern readable) and Orbitron (digital HUD) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Socket.io Client -->
+  <script src="/socket.io/socket.io.js"></script>
+  <!-- Google Identity Services (GIS) - Real Account Picker -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Tailwind Configuration for Custom Neon Effects -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'sans-serif'],
+            digital: ['Orbitron', 'sans-serif'],
+          },
+          boxShadow: {
+            'neon-cyan': '0 0 15px rgba(6, 182, 212, 0.4)',
+            'neon-green': '0 0 15px rgba(34, 197, 94, 0.4)',
+            'neon-gold': '0 0 15px rgba(234, 179, 8, 0.4)',
+            'neon-red': '0 0 15px rgba(239, 68, 68, 0.4)',
+          }
+        }
+      }
+    }
+  </script>
+  <!-- CORS file:// safety validation script -->
+  <script>
+    if (window.location.protocol === 'file:') {
+      window.addEventListener('DOMContentLoaded', () => {
+        const errorOverlay = document.createElement('div');
+        errorOverlay.className = 'fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-slate-950 p-6 text-center select-text';
+        errorOverlay.innerHTML = `
+          <div class="max-w-md bg-slate-900/80 backdrop-blur-xl border border-rose-500/30 p-8 rounded-3xl shadow-2xl flex flex-col items-center">
+            <div class="inline-flex p-4 bg-rose-500/10 rounded-full border border-rose-500/30 text-rose-500 mb-4 shadow-[0_0_15px_rgba(239,68,68,0.3)] animate-pulse">
+              <i class="fa-solid fa-triangle-exclamation fa-3x"></i>
+            </div>
+            <h2 class="text-2xl font-black text-slate-100 uppercase tracking-wide">Güvenlik Engeli (CORS)</h2>
+            <p class="text-sm text-slate-300 mt-4 leading-relaxed font-sans">
+              Kafa Topu 2D oyununu doğrudan yerel dosya olarak açtınız (<code class="text-rose-400 bg-black/40 px-1 py-0.5 rounded font-mono">file://</code>).
+            </p>
+            <p class="text-sm text-slate-400 mt-3 leading-relaxed font-sans">
+              Tarayıcı güvenlik kuralları gereği, oyun dosyalarının ES modülü şeklinde yüklenmesi için yerel sunucu gereklidir. Sunucusuz modda butonlar tıklanamaz hale gelir.
+            </p>
+            <div class="w-full bg-slate-950/80 border border-white/5 p-4 rounded-2xl my-5 text-left font-mono text-xs leading-5">
+              <span class="text-slate-500 block mb-1">// Çözüm:</span>
+              <span class="text-slate-300 block mb-1">1. Terminal veya komut satırını açın.</span>
+              <span class="text-slate-300 block mb-1">2. <code class="text-cyan-400 font-bold">npm start</code> yazıp sunucuyu başlatın.</span>
+              <span class="text-slate-300 block">3. Tarayıcı adres çubuğuna şunu yazıp girin:</span>
+              <a href="http://localhost:3000" class="text-cyan-400 font-bold block mt-1 hover:underline text-sm tracking-wide">http://localhost:3000</a>
+            </div>
+            <button onclick="window.location.href='http://localhost:3000'" class="w-full bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white font-bold py-3.5 rounded-xl transition-all shadow-lg shadow-rose-500/20 text-xs uppercase tracking-wider">
+              http://localhost:3000 Adresine Git
+            </button>
+          </div>
+        `;
+        document.body.appendChild(errorOverlay);
+      });
+    }
+  </script>
+  <!-- Custom Core Stylesheet with Cache Busting -->
+  <link rel="stylesheet" href="style.css?v=1.4">
+</head>
+<body class="bg-slate-950 text-slate-100 overflow-hidden font-sans select-none w-screen h-screen relative">
+
+  <!-- Ambient Animated Background Canvas -->
+  <canvas id="ambient-bg-canvas" class="absolute inset-0 w-full h-full -z-20 pointer-events-none opacity-40"></canvas>
+  <!-- Vignette dark shadow layer -->
+  <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/80 -z-10 pointer-events-none"></div>
+
+  <!-- MAIN GAME CONTAINER -->
+  <div class="relative w-full h-full flex flex-col items-center justify-center p-4">
+
+    <!-- ==================== 1. LOGIN / AUTH SCREEN ==================== -->
+    <div id="screen-auth" class="w-full max-w-md bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col transition-all duration-500 scale-100 opacity-100">
+      <div class="text-center mb-6">
+        <div class="inline-flex p-3 bg-cyan-500/10 rounded-2xl border border-cyan-500/30 text-cyan-400 mb-3 animate-pulse shadow-neon-cyan">
+          <i class="fa-solid fa-circle-nodes fa-2xl"></i>
+        </div>
+        <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-cyan-400 via-emerald-400 to-yellow-400 bg-clip-text text-transparent">
+          KAFA TOPU 2D
+        </h1>
+        <p class="text-xs text-slate-400 mt-1 uppercase tracking-widest">Süper Lig Kupası</p>
+      </div>
+
+      <!-- Firebase / Auth Tabs -->
+      <div class="flex border-b border-white/10 mb-6 bg-slate-950/50 p-1 rounded-xl">
+        <button id="tab-login" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-cyan-500/20 text-cyan-400 transition-all">Giriş Yap</button>
+        <button id="tab-register" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-slate-100 transition-all">Kayıt Ol</button>
+      </div>
+
+      <!-- Standard Email/Password Form -->
+      <form id="auth-form" class="space-y-4">
+        <!-- Kullanıcı Adı (Yalnızca kayıt modunda gösterilir) -->
+        <div id="auth-username-container" class="max-h-0 opacity-0 overflow-hidden transition-all duration-300 ease-out">
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Kullanıcı Adı</label>
+          <div class="relative">
+            <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+            <input type="text" id="auth-username" placeholder="FırtınaForvet" class="w-full bg-slate-950/60 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-sm focus:outline-none focus:border-cyan-500 transition-all text-white placeholder-slate-600">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">E-Posta</label>
+          <div class="relative">
+            <i class="fa-solid fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+            <input type="email" id="auth-email" required placeholder="ornek@futbol.com" class="w-full bg-slate-950/60 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-sm focus:outline-none focus:border-cyan-500 transition-all text-white placeholder-slate-600">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Şifre</label>
+            <button type="button" id="btn-show-accounts" class="text-xs text-cyan-400 hover:text-cyan-300 font-bold transition-all focus:outline-none">Hesapları Göster / Kurtar</button>
+          </div>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+            <input type="password" id="auth-password" required placeholder="••••••••" class="w-full bg-slate-950/60 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-sm focus:outline-none focus:border-cyan-500 transition-all text-white placeholder-slate-600">
+          </div>
+        </div>
+
+        <button type="submit" id="btn-auth-submit" class="w-full bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold py-3.5 rounded-xl shadow-lg transition-all transform hover:-translate-y-0.5 active:translate-y-0 text-sm uppercase tracking-wider">
+          Giriş Yap
+        </button>
+        
+        <!-- Local Account Recovery Helper Container -->
+        <div id="accounts-helper-container" class="hidden bg-slate-950/80 border border-cyan-500/20 rounded-2xl p-4 text-xs space-y-2 mt-3 shadow-inner"></div>
+      </form>
+
+      <!-- Divider -->
+      <div class="flex items-center my-6">
+        <div class="flex-1 h-px bg-white/10"></div>
+        <span class="px-3 text-xs text-slate-500 uppercase tracking-wider">Veya</span>
+        <div class="flex-1 h-px bg-white/10"></div>
+      </div>
+
+      <!-- Federated & Guest Options -->
+      <div class="space-y-3">
+        <!-- Mock Firebase Google Sign-In Button -->
+        <button id="btn-google-auth" class="w-full bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-3 transition-all transform hover:-translate-y-0.5 active:translate-y-0 text-sm">
+          <svg class="w-4 h-4" viewBox="0 0 24 24">
+            <path fill="#EA4335" d="M12 5.04c1.66 0 3.2.57 4.38 1.69l3.27-3.27C17.67 1.48 14.99 1 12 1 7.35 1 3.39 3.65 1.5 7.5l3.87 3C6.31 7.55 8.94 5.04 12 5.04z"/>
+            <path fill="#4285F4" d="M23.49 12.27c0-.81-.07-1.59-.2-2.34H12v4.43h6.43c-.28 1.47-1.11 2.71-2.36 3.55l3.66 2.84c2.14-1.97 3.39-4.88 3.39-8.48z"/>
+            <path fill="#FBBC05" d="M5.37 14.5c-.24-.72-.37-1.49-.37-2.3s.13-1.58.37-2.3L1.5 6.9C.54 8.82 0 10.97 0 13.2s.54 4.38 1.5 6.3l3.87-3z"/>
+            <path fill="#34A853" d="M12 23c3.24 0 5.97-1.07 7.96-2.91l-3.66-2.84c-1.01.68-2.31 1.09-4.3 1.09-3.06 0-5.69-2.51-6.63-5.46l-3.87 3C3.39 20.35 7.35 23 12 23z"/>
+          </svg>
+          Google ile Giriş Yap
+        </button>
+
+        <!-- Guest Play Button -->
+        <button id="btn-guest-auth" class="w-full bg-slate-950 hover:bg-slate-900 border border-dashed border-cyan-500/30 text-cyan-400 hover:text-cyan-300 font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all text-sm shadow-neon-cyan/20">
+          <i class="fa-solid fa-user-secret"></i>
+          Misafir Olarak Devam Et
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ==================== 2. MAIN MENU SCREEN ==================== -->
+    <div id="screen-menu" class="hidden w-full max-w-4xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col md:flex-row gap-8 transition-all duration-500 scale-95 opacity-0">
+      
+      <!-- Player Profile Card (Left Panel) -->
+      <div id="profile-card-widget" class="flex-1 md:max-w-xs bg-slate-950/60 hover:bg-slate-950/80 border border-white/5 hover:border-cyan-500/30 p-6 rounded-2xl flex flex-col items-center cursor-pointer transition-all duration-300 transform hover:-translate-y-1 hover:shadow-neon-cyan/10" title="Profil Detaylarını Göster">
+        <!-- Avatar Wrapper -->
+        <div class="relative mb-4">
+          <div class="w-24 h-24 rounded-full border-4 border-cyan-500/30 overflow-hidden bg-slate-900 flex items-center justify-center shadow-neon-cyan">
+            <div id="profile-avatar-render" class="w-20 h-20 relative flex items-center justify-center">
+              <i class="fa-solid fa-user-astronaut fa-3x text-cyan-400"></i>
+            </div>
+          </div>
+          <span id="profile-level-badge" class="absolute -bottom-2 -right-2 bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 text-xs font-black px-2 py-1 rounded-full shadow-md">LV.1</span>
+        </div>
+
+        <h2 id="profile-name" class="text-xl font-bold text-slate-100 tracking-wide text-center">Misafir Oyuncu</h2>
+        <div id="profile-team-badge" class="inline-flex items-center gap-1.5 mt-1 bg-yellow-500/10 border border-yellow-500/30 px-3 py-1 rounded-full text-xs text-yellow-400 font-bold uppercase tracking-wider">
+          <i class="fa-solid fa-shield-halved"></i> GALATASARAY
+        </div>
+
+        <!-- Progress bar for next level -->
+        <div class="w-full mt-6 space-y-1">
+          <div class="flex justify-between text-xs font-bold text-slate-400">
+            <span>XP Gelişimi</span>
+            <span id="profile-xp-text">0 / 100</span>
+          </div>
+          <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-white/5">
+            <div id="profile-xp-bar" class="bg-gradient-to-r from-cyan-500 to-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Currencies -->
+        <div class="w-full mt-6 grid grid-cols-2 gap-3 text-center">
+          <div class="bg-slate-900/60 p-3 rounded-xl border border-white/5">
+            <i class="fa-solid fa-coins text-yellow-400 mb-1"></i>
+            <div class="text-xs text-slate-400 font-bold">Altın</div>
+            <div id="profile-gold" class="text-lg font-black text-yellow-400 tracking-wider">500</div>
+          </div>
+          <div class="bg-slate-900/60 p-3 rounded-xl border border-white/5">
+            <i class="fa-solid fa-trophy text-amber-500 mb-1"></i>
+            <div class="text-xs text-slate-400 font-bold">Kupa</div>
+            <div id="profile-wins" class="text-lg font-black text-amber-500 tracking-wider">0</div>
+          </div>
+        </div>
+
+        <!-- Log out button -->
+        <button id="btn-logout" class="mt-auto pt-6 text-xs text-slate-500 hover:text-red-400 transition-all font-semibold flex items-center gap-2">
+          <i class="fa-solid fa-right-from-bracket"></i> Hesaptan Çıkış Yap
+        </button>
+      </div>
+
+      <!-- Game Mode Selection (Right Panel) -->
+      <div class="flex-2 flex flex-col justify-between space-y-4">
+        <div>
+          <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400 tracking-wide mb-1">
+            HAZIR MISIN?
+          </h2>
+          <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mb-6">Oyun Modunu Seç ve Sahaya Çık</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Game Mode Card: AI Bot -->
+          <button id="btn-mode-ai" class="group bg-slate-950/40 hover:bg-slate-950/70 border border-white/5 hover:border-cyan-500/40 text-left p-5 rounded-2xl flex items-start gap-4 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-neon-cyan/20">
+            <div class="p-3 bg-cyan-500/10 rounded-xl text-cyan-400 group-hover:scale-110 transition-transform">
+              <i class="fa-solid fa-robot fa-xl"></i>
+            </div>
+            <div>
+              <h3 class="text-md font-bold text-slate-100 group-hover:text-cyan-400 transition-colors">Yapay Zekaya Karşı</h3>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">Farklı zorluklardaki botlarla maç yap, kendini geliştir ve altın kazan.</p>
+            </div>
+          </button>
+
+          <!-- Game Mode Card: Online PVP -->
+          <button id="btn-mode-online" class="group bg-slate-950/40 hover:bg-slate-950/70 border border-white/5 hover:border-emerald-500/40 text-left p-5 rounded-2xl flex items-start gap-4 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-neon-green/20">
+            <div class="p-3 bg-emerald-500/10 rounded-xl text-emerald-400 group-hover:scale-110 transition-transform">
+              <i class="fa-solid fa-globe fa-xl"></i>
+            </div>
+            <div>
+              <h3 class="text-md font-bold text-slate-100 group-hover:text-emerald-400 transition-colors">Online Multiplayer (PvP)</h3>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">Gerçek oyuncularla anlık olarak eşleş ve global kupada yüksel.</p>
+            </div>
+          </button>
+
+          <!-- Game Mode Card: Local 2 Player -->
+          <button id="btn-mode-local" class="group bg-slate-950/40 hover:bg-slate-950/70 border border-white/5 hover:border-yellow-500/40 text-left p-5 rounded-2xl flex items-start gap-4 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-neon-gold/20">
+            <div class="p-3 bg-yellow-500/10 rounded-xl text-yellow-400 group-hover:scale-110 transition-transform">
+              <i class="fa-solid fa-keyboard fa-xl"></i>
+            </div>
+            <div>
+              <h3 class="text-md font-bold text-slate-100 group-hover:text-yellow-400 transition-colors">Yerel 2 Kişilik (Local)</h3>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">Aynı klavye üzerinden WASD ve Yön Tuşları ile arkadaşınla kapış.</p>
+            </div>
+          </button>
+
+          <!-- Upgrades & Shop -->
+          <button id="btn-menu-upgrades" class="group bg-slate-950/40 hover:bg-slate-950/70 border border-white/5 hover:border-pink-500/40 text-left p-5 rounded-2xl flex items-start gap-4 transition-all duration-300 transform hover:-translate-y-1">
+            <div class="p-3 bg-pink-500/10 rounded-xl text-pink-400 group-hover:scale-110 transition-transform">
+              <i class="fa-solid fa-bolt fa-xl"></i>
+            </div>
+            <div>
+              <h3 class="text-md font-bold text-slate-100 group-hover:text-pink-400 transition-colors">Karakterini Güçlendir</h3>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">Kazandığın altınları harcayarak oyuncunun hız, şut ve zıplama gücünü artır.</p>
+            </div>
+          </button>
+        </div>
+
+        <!-- Leaderboard Trigger and Statistics -->
+        <div class="flex justify-between items-center pt-4 border-t border-white/5 flex-wrap gap-2">
+          <div class="flex gap-2 flex-wrap">
+            <button id="btn-menu-leaderboard" class="bg-slate-900 hover:bg-slate-800 border border-white/5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+              <i class="fa-solid fa-ranking-star text-amber-500"></i> <span data-i18n="leaderboard">Liderlik Tablosu</span>
+            </button>
+            <button id="btn-menu-friends" class="bg-slate-900 hover:bg-slate-800 border border-white/5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+              <i class="fa-solid fa-users text-emerald-400"></i> <span data-i18n="friends">Arkadaşlar</span>
+            </button>
+            <button id="btn-menu-daily" class="relative bg-slate-900 hover:bg-slate-800 border border-white/5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 animate-pulse">
+              <i class="fa-solid fa-calendar-check text-pink-400"></i> <span>Günlük Ödüller</span>
+              <span id="daily-reward-badge" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border border-slate-950"></span>
+            </button>
+            <button id="btn-menu-shop" class="bg-slate-900 hover:bg-slate-800 border border-white/5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+              <i class="fa-solid fa-bag-shopping text-yellow-400"></i> <span>Mağaza</span>
+            </button>
+            <button id="btn-menu-settings" class="bg-slate-900 hover:bg-slate-800 border border-white/5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+              <i class="fa-solid fa-gear text-cyan-400"></i> <span data-i18n="settings">Ayarlar</span>
+            </button>
+          </div>
+          <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Antigravity Core v1.0.0</div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ==================== 3. CHARACTER / TEAM SELECT SCREEN ==================== -->
+    <div id="screen-char-select" class="hidden w-full max-w-4xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col transition-all duration-500 scale-95 opacity-0">
+      
+      <div class="text-center mb-6">
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400 tracking-wide uppercase">Takımını ve Oyuncunu Seç</h2>
+        <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mt-1">Her oyuncunun kendine özel stat güçleri vardır</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 items-center">
+        <!-- Team & Player Selector (Left side) -->
+        <div class="space-y-4 flex flex-col justify-center h-full">
+          <!-- Team Selector Wheel -->
+          <div id="team-selector-container" class="space-y-3 bg-slate-950/60 border border-white/5 p-4 rounded-2xl max-h-[220px] overflow-y-auto">
+            <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-2 px-2">Takımlar</h3>
+            <div id="teams-list-inner" class="space-y-2">
+              <!-- Dynamically populated teams list -->
+            </div>
+          </div>
+
+          <!-- Player Switcher Container -->
+          <div class="space-y-3 bg-slate-950/60 border border-white/5 p-4 rounded-2xl">
+            <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-2 px-2 flex justify-between items-center">
+              <span>Futbolcu Seçimi</span>
+              <span class="text-[10px] bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-1.5 py-0.5 rounded font-bold uppercase font-sans">Değiştir</span>
+            </h3>
+            <div id="player-buttons-container" class="space-y-2 max-h-[180px] overflow-y-auto pr-1">
+              <!-- Dynamically populated buttons -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 2D Character Caricature Preview (Center Canvas) -->
+        <div class="flex flex-col items-center justify-center p-4 bg-slate-950/40 border border-white/5 rounded-2xl h-full min-h-[250px]">
+          <canvas id="canvas-char-preview" width="200" height="200" class="w-[160px] h-[160px] drop-shadow-neon-cyan"></canvas>
+          <div id="preview-player-title" class="text-lg font-black text-slate-100 tracking-wide mt-2">Mauro Icardi</div>
+          <div id="preview-player-role" class="text-xs text-slate-400 font-bold uppercase tracking-widest mt-0.5">Efsane Golcü</div>
+        </div>
+
+        <!-- Stats & Play (Right panel) -->
+        <div class="space-y-6">
+          <div class="space-y-4 bg-slate-950/60 border border-white/5 p-5 rounded-2xl">
+            <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest">Karakter Stat Gücü</h3>
+            
+            <!-- Speed Stat -->
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs font-bold text-slate-300">
+                <span><i class="fa-solid fa-gauge-high text-cyan-400 mr-1.5"></i> Hız (Speed)</span>
+                <span id="stat-speed-val" class="font-extrabold text-cyan-400">75 / 100</span>
+              </div>
+              <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                <div id="stat-speed-bar" class="bg-cyan-500 h-full rounded-full transition-all duration-500" style="width: 75%"></div>
+              </div>
+            </div>
+
+            <!-- Shot Power Stat -->
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs font-bold text-slate-300">
+                <span><i class="fa-solid fa-fire text-red-400 mr-1.5"></i> Şut Gücü (Shot Power)</span>
+                <span id="stat-shot-val" class="font-extrabold text-red-400">85 / 100</span>
+              </div>
+              <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                <div id="stat-shot-bar" class="bg-red-500 h-full rounded-full transition-all duration-500" style="width: 85%"></div>
+              </div>
+            </div>
+
+            <!-- Jump Height Stat -->
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs font-bold text-slate-300">
+                <span><i class="fa-solid fa-up-long text-emerald-400 mr-1.5"></i> Zıplama (Jump)</span>
+                <span id="stat-jump-val" class="font-extrabold text-emerald-400">80 / 100</span>
+              </div>
+              <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                <div id="stat-jump-bar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 80%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Difficulty selection for Single Player mode -->
+          <div id="difficulty-wrapper" class="hidden space-y-2">
+            <label class="block text-xs font-black text-slate-400 uppercase tracking-widest">Yapay Zeka Zorluğu</label>
+            <div class="grid grid-cols-3 gap-2 bg-slate-950/60 p-1.5 rounded-xl border border-white/5">
+              <button data-diff="easy" class="diff-btn py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:bg-emerald-500/10 transition-all uppercase">Kolay</button>
+              <button data-diff="normal" class="diff-btn py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:bg-cyan-500/10 transition-all uppercase active-normal">Normal</button>
+              <button data-diff="legend" class="diff-btn py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:bg-red-500/10 transition-all uppercase">Efsane</button>
+            </div>
+          </div>
+
+          <!-- Match Time selection -->
+          <div id="timer-settings-wrapper" class="space-y-2">
+            <label class="block text-xs font-black text-slate-400 uppercase tracking-widest">Maç Süresi (Saniye)</label>
+            <div class="grid grid-cols-3 gap-2 bg-slate-950/60 p-1.5 rounded-xl border border-white/5">
+              <button data-time="60" class="time-btn py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 transition-all">60s</button>
+              <button data-time="90" class="time-btn py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 transition-all active-time">90s</button>
+              <button data-time="120" class="time-btn py-2 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 transition-all">120s</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="flex justify-between items-center mt-8 pt-4 border-t border-white/5">
+        <button id="btn-char-select-back" class="bg-slate-950 hover:bg-slate-900 border border-white/5 px-6 py-3 rounded-xl text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+          <i class="fa-solid fa-chevron-left"></i> Geri
+        </button>
+        <button id="btn-char-select-next" class="bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-black px-10 py-3.5 rounded-xl text-sm font-bold uppercase tracking-widest transition-all flex items-center gap-2 shadow-neon-cyan">
+          Maçı Başlat <i class="fa-solid fa-gamepad"></i>
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ==================== 4. UPGRADES SCREEN ==================== -->
+    <div id="screen-upgrades" class="hidden w-full max-w-2xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col transition-all duration-500 scale-95 opacity-0">
+      
+      <div class="flex justify-between items-center mb-6">
+        <div>
+          <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400 tracking-wide uppercase">Yetenek Geliştirme</h2>
+          <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mt-1">Karakterinin fiziksel gücünü kalıcı olarak artır</p>
+        </div>
+        <!-- Gold Balance widget -->
+        <div class="bg-yellow-500/10 border border-yellow-500/30 px-4 py-2 rounded-2xl flex items-center gap-2">
+          <i class="fa-solid fa-coins text-yellow-400"></i>
+          <span id="upgrade-gold-balance" class="text-lg font-black text-yellow-400 tracking-wider">500</span>
+        </div>
+      </div>
+
+      <div class="space-y-6 flex-1">
+        <!-- Speed Upgrade Row -->
+        <div class="bg-slate-950/60 border border-white/5 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-4 w-full md:w-auto">
+            <div class="p-3.5 bg-cyan-500/10 rounded-2xl text-cyan-400 border border-cyan-500/20">
+              <i class="fa-solid fa-gauge-high fa-xl"></i>
+            </div>
+            <div>
+              <h3 class="text-md font-bold text-slate-100 flex items-center gap-2">
+                Koşu Hızı <span id="upgrade-level-speed" class="text-xs text-cyan-400 bg-cyan-500/15 border border-cyan-500/25 px-2 py-0.5 rounded-full font-black">LV.1</span>
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Saniyedeki koşu hızını artırır.</p>
+            </div>
+          </div>
+          <!-- Progress bar & Upgrade action -->
+          <div class="flex items-center gap-4 w-full md:w-auto justify-end flex-1 max-w-sm">
+            <div class="flex-1 bg-slate-900 h-2 rounded-full overflow-hidden border border-white/5">
+              <div id="upgrade-bar-speed" class="bg-cyan-500 h-full rounded-full transition-all duration-300" style="width: 10%"></div>
+            </div>
+            <button id="btn-upgrade-speed" class="bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-neon-gold shrink-0">
+              <span id="price-speed">150</span> <i class="fa-solid fa-coins"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Shot Power Upgrade Row -->
+        <div class="bg-slate-950/60 border border-white/5 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-4 w-full md:w-auto">
+            <div class="p-3.5 bg-red-500/10 rounded-2xl text-red-400 border border-red-500/20">
+              <i class="fa-solid fa-fire fa-xl"></i>
+            </div>
+            <div>
+              <h3 class="text-md font-bold text-slate-100 flex items-center gap-2">
+                Şut Gücü <span id="upgrade-level-shot" class="text-xs text-red-400 bg-red-500/15 border border-red-500/25 px-2 py-0.5 rounded-full font-black">LV.1</span>
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Kicking yapıldığında topa uygulanan ivmeyi yükseltir.</p>
+            </div>
+          </div>
+          <!-- Progress bar & Upgrade action -->
+          <div class="flex items-center gap-4 w-full md:w-auto justify-end flex-1 max-w-sm">
+            <div class="flex-1 bg-slate-900 h-2 rounded-full overflow-hidden border border-white/5">
+              <div id="upgrade-bar-shot" class="bg-red-500 h-full rounded-full transition-all duration-300" style="width: 10%"></div>
+            </div>
+            <button id="btn-upgrade-shot" class="bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-neon-gold shrink-0">
+              <span id="price-shot">150</span> <i class="fa-solid fa-coins"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Jump Upgrade Row -->
+        <div class="bg-slate-950/60 border border-white/5 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-4 w-full md:w-auto">
+            <div class="p-3.5 bg-emerald-500/10 rounded-2xl text-emerald-400 border border-emerald-500/20">
+              <i class="fa-solid fa-up-long fa-xl"></i>
+            </div>
+            <div>
+              <h3 class="text-md font-bold text-slate-100 flex items-center gap-2">
+                Zıplama Gücü <span id="upgrade-level-jump" class="text-xs text-emerald-400 bg-emerald-500/15 border border-emerald-500/25 px-2 py-0.5 rounded-full font-black">LV.1</span>
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Zıplama yüksekliğini ve havada kalma süresini artırır.</p>
+            </div>
+          </div>
+          <!-- Progress bar & Upgrade action -->
+          <div class="flex items-center gap-4 w-full md:w-auto justify-end flex-1 max-w-sm">
+            <div class="flex-1 bg-slate-900 h-2 rounded-full overflow-hidden border border-white/5">
+              <div id="upgrade-bar-jump" class="bg-emerald-500 h-full rounded-full transition-all duration-300" style="width: 10%"></div>
+            </div>
+            <button id="btn-upgrade-jump" class="bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-neon-gold shrink-0">
+              <span id="price-jump">150</span> <i class="fa-solid fa-coins"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="flex justify-start mt-8 pt-4 border-t border-white/5">
+        <button id="btn-upgrades-back" class="bg-slate-950 hover:bg-slate-900 border border-white/5 px-8 py-3.5 rounded-xl text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+          <i class="fa-solid fa-chevron-left"></i> Ana Menüye Dön
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ==================== 5. LEADERBOARD SCREEN ==================== -->
+    <div id="screen-leaderboard" class="hidden w-full max-w-2xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col transition-all duration-500 scale-95 opacity-0">
+      
+      <div class="flex justify-between items-center mb-6">
+        <div>
+          <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400 tracking-wide uppercase">Liderlik Tablosu</h2>
+          <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mt-1">Türkiye Kupası En İyiler Sıralaması</p>
+        </div>
+        <i class="fa-solid fa-trophy text-amber-500 fa-2xl animate-bounce"></i>
+      </div>
+
+      <div class="flex-1 bg-slate-950/60 border border-white/5 rounded-2xl overflow-hidden flex flex-col min-h-[300px]">
+        <!-- Table Header -->
+        <div class="grid grid-cols-12 gap-2 bg-slate-900/50 p-4 border-b border-white/5 text-xs font-black text-slate-400 uppercase tracking-widest text-center">
+          <div class="col-span-2 text-left">Sıra</div>
+          <div class="col-span-4 text-left">Oyuncu</div>
+          <div class="col-span-2">Takım</div>
+          <div class="col-span-2">Kupa (Galibiyet)</div>
+          <div class="col-span-2 text-right">Deneyim (XP)</div>
+        </div>
+
+        <!-- Table Row Container -->
+        <div id="leaderboard-rows-container" class="flex-1 overflow-y-auto max-h-[350px] divide-y divide-white/5 text-sm font-bold">
+          <!-- Dynamic Leaderboard list inserts here -->
+          <div class="flex items-center justify-center py-12 text-slate-500 uppercase tracking-wider text-xs">
+            <i class="fa-solid fa-spinner animate-spin mr-2"></i> Yükleniyor...
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="flex justify-start mt-8 pt-4 border-t border-white/5">
+        <button id="btn-leaderboard-back" class="bg-slate-950 hover:bg-slate-900 border border-white/5 px-8 py-3.5 rounded-xl text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+          <i class="fa-solid fa-chevron-left"></i> Ana Menüye Dön
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 5B. SETTINGS PANEL ==================== -->
+    <div id="screen-settings" class="hidden w-full max-w-2xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col transition-all duration-500 scale-95 opacity-0">
+      
+      <div class="flex justify-between items-center mb-6">
+        <div>
+          <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400 tracking-wide uppercase" data-i18n="settings-title">AYARLAR BÖLÜMÜ</h2>
+          <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mt-1" data-i18n="settings-desc">Ses, grafik, dil ve sanal kontrolleri kişiselleştir</p>
+        </div>
+        <i class="fa-solid fa-sliders text-cyan-400 fa-2xl animate-pulse"></i>
+      </div>
+
+      <div class="space-y-5 flex-1 overflow-y-auto pr-1 max-h-[380px]">
+        <!-- Ses Seviyesi Slider -->
+        <div class="bg-slate-950/60 border border-white/5 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5 w-full md:w-auto">
+            <div class="p-3 bg-cyan-500/10 rounded-xl text-cyan-400 border border-cyan-500/20">
+              <i class="fa-solid fa-volume-high fa-lg"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-100" data-i18n="sound-volume">Ses Seviyesi</h3>
+              <p class="text-[10px] text-slate-400 mt-0.5" data-i18n="sound-desc">Tüm maç içi ve arayüz sesleri</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 w-full md:w-80 justify-end">
+            <input type="range" id="settings-volume" min="0" max="100" value="50" class="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+            <span id="settings-volume-value" class="text-sm font-black font-digital text-cyan-400 w-10 text-right">50%</span>
+          </div>
+        </div>
+
+        <!-- Grafik Kalitesi -->
+        <div class="bg-slate-950/60 border border-white/5 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5 w-full md:w-auto">
+            <div class="p-3 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+              <i class="fa-solid fa-circle-half-stroke fa-lg"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-100" data-i18n="graphics-quality">Grafik Kalitesi</h3>
+              <p class="text-[10px] text-slate-400 mt-0.5" data-i18n="graphics-desc">Düşük FPS modu efektleri kapatır</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 bg-slate-950/80 p-1 rounded-xl border border-white/5 w-full md:w-64">
+            <button id="btn-settings-gfx-high" class="py-2 text-xs font-extrabold rounded-lg transition-all uppercase" data-i18n="gfx-high">Yüksek</button>
+            <button id="btn-settings-gfx-low" class="py-2 text-xs font-extrabold rounded-lg transition-all uppercase" data-i18n="gfx-low">Düşük</button>
+          </div>
+        </div>
+
+        <!-- Dil Seçeneği -->
+        <div class="bg-slate-950/60 border border-white/5 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5 w-full md:w-auto">
+            <div class="p-3 bg-yellow-500/10 rounded-xl text-yellow-400 border border-yellow-500/20">
+              <i class="fa-solid fa-language fa-lg"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-100" data-i18n="language-selection">Dil Seçeneği (Language)</h3>
+              <p class="text-[10px] text-slate-400 mt-0.5" data-i18n="language-desc">Türkçe veya English seçin</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 bg-slate-950/80 p-1 rounded-xl border border-white/5 w-full md:w-64">
+            <button id="btn-settings-lang-tr" class="py-2 text-xs font-extrabold rounded-lg transition-all uppercase">Türkçe</button>
+            <button id="btn-settings-lang-en" class="py-2 text-xs font-extrabold rounded-lg transition-all uppercase">English</button>
+          </div>
+        </div>
+
+        <!-- Sanal Kontroller (Mobile Virtual Joystick) -->
+        <div class="bg-slate-950/60 border border-white/5 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5 w-full md:w-auto">
+            <div class="p-3 bg-purple-500/10 rounded-xl text-purple-400 border border-purple-500/20">
+              <i class="fa-solid fa-mobile-screen-button fa-lg"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-100" data-i18n="virtual-controls">Sanal Kontroller</h3>
+              <p class="text-[10px] text-slate-400 mt-0.5" data-i18n="virtual-controls-desc">Mobil ekran dokunmatik butonları</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 bg-slate-950/80 p-1 rounded-xl border border-white/5 w-full md:w-80">
+            <button id="btn-settings-ctrl-auto" class="py-2 text-[10px] font-extrabold rounded-lg transition-all uppercase" data-i18n="ctrl-auto">Otomatik</button>
+            <button id="btn-settings-ctrl-on" class="py-2 text-[10px] font-extrabold rounded-lg transition-all uppercase" data-i18n="ctrl-on">Açık</button>
+            <button id="btn-settings-ctrl-off" class="py-2 text-[10px] font-extrabold rounded-lg transition-all uppercase" data-i18n="ctrl-off">Kapalı</button>
+          </div>
+        </div>
+
+        <!-- Klavye Tuş Ayarları (Rebinding) -->
+        <div class="bg-slate-950/60 border border-white/5 p-5 rounded-2xl space-y-4">
+          <h4 class="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-white/5 pb-2 flex justify-between items-center">
+            <span data-i18n="controls-guide">KLAVYE KONTROL ŞEMASI</span>
+            <span class="text-[10px] text-cyan-400 lowercase italic" data-i18n="rebind-subtitle">tuşları değiştirmek için tıklayın</span>
+          </h4>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs font-semibold">
+            <!-- Player 1 Custom Key Binds -->
+            <div class="space-y-3">
+              <span class="font-extrabold text-cyan-400 uppercase tracking-wider block" data-i18n="p1-controls">OYUNCU 1 (SOL TARAF)</span>
+              <div class="space-y-2">
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-left">Sol (Left):</span>
+                  <button id="btn-bind-p1-left" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-cyan-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-cyan-500/40">A</button>
+                </div>
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-right">Sağ (Right):</span>
+                  <button id="btn-bind-p1-right" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-cyan-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-cyan-500/40">D</button>
+                </div>
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-jump">Zıpla (Jump):</span>
+                  <button id="btn-bind-p1-jump" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-cyan-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-cyan-500/40">W</button>
+                </div>
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-dash">Hızlı (Dash):</span>
+                  <button id="btn-bind-p1-dash" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-cyan-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-cyan-500/40">Shift</button>
+                </div>
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-kick">Şut (Kick):</span>
+                  <button id="btn-bind-p1-kick" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-cyan-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-cyan-500/40">F</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Player 2 Custom Key Binds -->
+            <div class="space-y-3 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-6">
+              <span class="font-extrabold text-emerald-400 uppercase tracking-wider block" data-i18n="p2-controls">OYUNCU 2 (SAĞ TARAF)</span>
+              <div class="space-y-2">
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-left">Sol (Left):</span>
+                  <button id="btn-bind-p2-left" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-emerald-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-emerald-500/40">←</button>
+                </div>
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-right">Sağ (Right):</span>
+                  <button id="btn-bind-p2-right" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-emerald-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-emerald-500/40">→</button>
+                </div>
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-jump">Zıpla (Jump):</span>
+                  <button id="btn-bind-p2-jump" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-emerald-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-emerald-500/40">↑</button>
+                </div>
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-dash">Hızlı (Dash):</span>
+                  <button id="btn-bind-p2-dash" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-emerald-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-emerald-500/40">Enter</button>
+                </div>
+                <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded-xl border border-white/5">
+                  <span data-i18n="key-kick">Şut (Kick):</span>
+                  <button id="btn-bind-p2-kick" class="rebind-btn min-w-[80px] bg-slate-950 hover:bg-slate-900 border border-white/10 text-emerald-400 px-2 py-1.5 rounded font-mono text-center transition-all hover:border-emerald-500/40">P</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings Footer Back Button -->
+      <div class="flex justify-start mt-6 pt-4 border-t border-white/5">
+        <button id="btn-settings-back" class="bg-slate-950 hover:bg-slate-900 border border-white/5 px-8 py-3.5 rounded-xl text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+          <i class="fa-solid fa-chevron-left"></i> <span data-i18n="back-btn">Geri Dön</span>
+        </button>
+      </div>
+    </div>
+
+
+
+    <!-- ==================== ONLINE GAME MODES SCREEN ==================== -->
+    <div id="screen-online-modes" class="hidden w-full max-w-xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col gap-6 transition-all duration-500 scale-95 opacity-0">
+      <div class="text-center mb-2">
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400 tracking-wide uppercase" data-i18n="online-modes-title">Online Oyun Modları</h2>
+        <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mt-1" data-i18n="online-modes-subtitle">Rastgele oyuncularla eşleş veya arkadaşınla oyna</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Quick Match (Random Matchmaking) -->
+        <button id="btn-online-random" class="group bg-slate-950/40 hover:bg-slate-950/70 border border-white/5 hover:border-cyan-500/40 text-left p-6 rounded-2xl flex items-start gap-4 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-neon-cyan/20">
+          <div class="p-3 bg-cyan-500/10 rounded-xl text-cyan-400 group-hover:scale-110 transition-transform">
+            <i class="fa-solid fa-gamepad fa-xl"></i>
+          </div>
+          <div>
+            <h3 class="text-md font-bold text-slate-100 group-hover:text-cyan-400 transition-colors" data-i18n="quick-match">Rastgele Hızlı Maç</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed" data-i18n="quick-match-desc">Anında çevrimiçi bir rakiple eşleş ve yeteneklerini göster.</p>
+          </div>
+        </button>
+
+        <!-- Custom Friend Room -->
+        <button id="btn-online-custom" class="group bg-slate-950/40 hover:bg-slate-950/70 border border-white/5 hover:border-emerald-500/40 text-left p-6 rounded-2xl flex items-start gap-4 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-neon-green/20">
+          <div class="p-3 bg-emerald-500/10 rounded-xl text-emerald-400 group-hover:scale-110 transition-transform">
+            <i class="fa-solid fa-door-open fa-xl"></i>
+          </div>
+          <div>
+            <h3 class="text-md font-bold text-slate-100 group-hover:text-emerald-400 transition-colors" data-i18n="friend-match">Arkadaş Odası</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed" data-i18n="friend-match-desc">Özel oda kodu ile arkadaşına meydan oku veya katılarak oyna.</p>
+          </div>
+        </button>
+      </div>
+
+      <div class="flex justify-start mt-4 pt-4 border-t border-white/5">
+        <button id="btn-online-modes-back" class="bg-slate-950 hover:bg-slate-900 border border-white/5 px-8 py-3.5 rounded-xl text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+          <i class="fa-solid fa-chevron-left"></i> <span data-i18n="back-btn">Geri Dön</span>
+        </button>
+      </div>
+    </div>
+
+
+
+    <!-- ==================== CUSTOM FRIEND ROOM SCREEN ==================== -->
+    <div id="screen-custom-room" class="hidden w-full max-w-3xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col transition-all duration-500 scale-95 opacity-0">
+      
+      <div class="text-center mb-6">
+        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400 tracking-wide uppercase" data-i18n="custom-room-title">Arkadaş Maçı Odası</h2>
+        <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mt-1" data-i18n="custom-room-subtitle">Kod üreterek veya girerek özel maç başlatın</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
+        
+        <!-- Left: Create Room Section -->
+        <div class="bg-slate-950/40 border border-white/5 p-6 rounded-2xl flex flex-col items-center justify-between text-center min-h-[300px]">
+          <div>
+            <h3 class="text-md font-bold text-slate-100 uppercase tracking-wide mb-2" data-i18n="create-room-header">Oda Oluştur</h3>
+            <p class="text-xs text-slate-400 mb-4" data-i18n="create-room-desc">Arkadaşınızla paylaşmak üzere benzersiz bir 5 haneli oda kodu oluşturun.</p>
+          </div>
+
+          <!-- Room code area -->
+          <div id="custom-room-display-wrapper" class="w-full hidden space-y-4 my-2">
+            <div class="bg-slate-950 border border-white/10 p-4 rounded-xl flex items-center justify-between shadow-inner">
+              <span id="custom-room-code" class="text-3xl font-black text-emerald-400 font-digital tracking-widest pl-2">-----</span>
+              <button id="btn-custom-copy-code" class="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 px-3 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-1.5 border border-emerald-500/30">
+                <i class="fa-solid fa-copy"></i> <span data-i18n="copy">Kopyala</span>
+              </button>
+            </div>
+            <!-- Pulsing waiting feedback -->
+            <div class="flex items-center justify-center gap-3 py-2">
+              <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></div>
+              <span class="text-xs text-slate-300 font-bold" data-i18n="waiting-friend">Arkadaşın bağlanması bekleniyor...</span>
+            </div>
+          </div>
+
+          <button id="btn-custom-create" class="w-full bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black py-4 rounded-xl font-bold uppercase tracking-widest transition-all shadow-neon-green flex items-center justify-center gap-2">
+            <i class="fa-solid fa-circle-plus"></i> <span data-i18n="create-room-btn">Oda Oluştur</span>
+          </button>
+        </div>
+
+        <!-- Right: Join Room Section -->
+        <div class="bg-slate-950/40 border border-white/5 p-6 rounded-2xl flex flex-col items-center justify-between text-center min-h-[300px]">
+          <div>
+            <h3 class="text-md font-bold text-slate-100 uppercase tracking-wide mb-2" data-i18n="join-room-header">Odaya Katıl</h3>
+            <p class="text-xs text-slate-400 mb-4" data-i18n="join-room-desc">Arkadaşınızdan aldığınız 5 haneli oda kodunu girerek maça katılın.</p>
+          </div>
+
+          <div class="w-full space-y-4 my-2">
+            <div class="relative">
+              <i class="fa-solid fa-key absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+              <input type="text" id="input-custom-code" placeholder="KOD GİRİN" maxlength="5" class="w-full bg-slate-950/60 border border-white/10 rounded-xl py-3.5 pl-12 pr-4 text-sm focus:outline-none focus:border-cyan-500 transition-all text-white placeholder-slate-600 font-mono font-bold tracking-widest text-center uppercase">
+            </div>
+          </div>
+
+          <button id="btn-custom-join" class="w-full bg-slate-950 hover:bg-slate-900 border border-white/10 hover:border-cyan-500/40 text-cyan-400 hover:text-cyan-300 font-black py-4 rounded-xl font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-neon-cyan/20">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> <span data-i18n="join-room-btn">Odaya Katıl</span>
+          </button>
+        </div>
+
+      </div>
+
+      <div class="flex justify-start mt-6 pt-4 border-t border-white/5">
+        <button id="btn-custom-back" class="bg-slate-950 hover:bg-slate-900 border border-white/5 px-8 py-3.5 rounded-xl text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+          <i class="fa-solid fa-chevron-left"></i> <span data-i18n="back-btn">Geri Dön</span>
+        </button>
+      </div>
+    </div>
+
+
+
+    <!-- ==================== 6. ONLINE MATCHMAKING SCREEN ==================== -->
+    <div id="screen-matchmaking" class="hidden w-full max-w-md bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col items-center text-center transition-all duration-500 scale-95 opacity-0">
+      
+      <div class="relative w-36 h-36 flex items-center justify-center mb-6">
+        <!-- Pulsing radar waves -->
+        <div class="absolute inset-0 bg-cyan-500/10 rounded-full animate-ping"></div>
+        <div class="absolute -inset-4 bg-emerald-500/5 rounded-full animate-pulse"></div>
+        <div class="w-24 h-24 rounded-full border border-cyan-500/30 bg-slate-950/80 flex items-center justify-center shadow-neon-cyan relative">
+          <i class="fa-solid fa-globe fa-spin fa-3x text-cyan-400"></i>
+        </div>
+      </div>
+
+      <h2 class="text-2xl font-black text-slate-100 tracking-wide">RAKİP ARANIYOR</h2>
+      <p class="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">Eşleşme sunucusu taranıyor...</p>
+
+      <!-- Search elapsed timer -->
+      <div id="matchmaker-timer" class="text-3xl font-black text-cyan-400 font-digital tracking-widest my-6">00:00</div>
+
+      <!-- Cancel Search Button -->
+      <button id="btn-cancel-matchmaking" class="bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 font-bold py-3.5 px-8 rounded-xl transition-all uppercase tracking-wider text-xs flex items-center gap-2">
+        <i class="fa-solid fa-circle-xmark"></i> Aramayı İptal Et
+      </button>
+    </div>
+
+
+    <!-- ==================== 7. GAMEPLAY ARENA ==================== -->
+    <div id="screen-game" class="hidden w-full max-w-5xl flex flex-col items-center transition-all duration-500 scale-95 opacity-0">
+      
+      <!-- Top HUD Banner -->
+      <div class="w-full bg-slate-900/80 backdrop-blur border border-white/10 p-4 rounded-2xl flex items-center justify-between mb-4 shadow-lg select-none">
+        
+        <!-- Player 1 Profile Card (Left) -->
+        <div class="flex items-center gap-4 flex-1">
+          <div class="w-12 h-12 rounded-xl bg-slate-950 border-2 border-cyan-500/40 flex items-center justify-center p-1 overflow-hidden shrink-0 shadow-neon-cyan/20">
+            <canvas id="canvas-hud-p1" width="48" height="48" class="w-10 h-10"></canvas>
+          </div>
+          <div class="text-left overflow-hidden">
+            <div id="hud-p1-name" class="font-extrabold text-slate-100 text-sm truncate tracking-wide">Misafir</div>
+            <div id="hud-p1-team" class="text-[10px] text-cyan-400 font-bold uppercase tracking-wider">GS</div>
+          </div>
+        </div>
+
+        <!-- Center Electronic Scoreboard -->
+        <div class="flex items-center gap-4 shrink-0 bg-slate-950 border border-white/10 px-6 py-2 rounded-xl shadow-inner">
+          <!-- Player 1 Score -->
+          <span id="score-p1" class="text-3xl md:text-4xl font-black text-cyan-400 font-digital tracking-wider">0</span>
+          <!-- Timer Display -->
+          <div class="flex flex-col items-center justify-center px-3 border-x border-white/10">
+            <span id="game-clock" class="text-2xl md:text-3xl font-black text-yellow-400 font-digital tracking-widest leading-none">90</span>
+            <span class="text-[8px] text-slate-500 font-extrabold tracking-widest uppercase mt-0.5">Süre</span>
+          </div>
+          <!-- Player 2 Score -->
+          <span id="score-p2" class="text-3xl md:text-4xl font-black text-emerald-400 font-digital tracking-wider">0</span>
+        </div>
+
+        <!-- Player 2 Profile Card (Right) -->
+        <div class="flex items-center gap-3 flex-1 justify-end text-right">
+          <div class="overflow-hidden">
+            <div id="hud-p2-name" class="font-extrabold text-slate-100 text-sm truncate tracking-wide">Yapay Zeka</div>
+            <div id="hud-p2-team" class="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">BJK</div>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-slate-950 border-2 border-emerald-500/40 flex items-center justify-center p-1 overflow-hidden shrink-0 shadow-neon-green/20">
+            <canvas id="canvas-hud-p2" width="48" height="48" class="w-10 h-10"></canvas>
+          </div>
+          <!-- Float Pause button next to HUD -->
+          <button id="btn-game-pause" class="w-11 h-11 rounded-xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-300 flex items-center justify-center transition-all shrink-0 hover:border-cyan-500/40 shadow-md">
+            <i class="fa-solid fa-pause"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Extra Superpowers Visual Active Banner (Fades in when active) -->
+      <div id="superpower-active-hud" class="invisible bg-gradient-to-r from-purple-500/20 via-pink-500/20 to-purple-500/20 border border-pink-500/30 rounded-full px-6 py-1.5 text-xs font-black tracking-widest text-pink-400 uppercase mb-3 flex items-center gap-3 animate-pulse shadow-neon-cyan">
+        <i class="fa-solid fa-bolt-lightning text-pink-400"></i>
+        <span id="superpower-status-text">ATEŞ TOPU AKTİF! (04s)</span>
+      </div>
+
+      <!-- 2-Column Gameplay & Chat Layout -->
+      <div class="w-full flex flex-col lg:flex-row gap-4 items-stretch justify-center">
+        <!-- Left Column: Viewport & Quick-Chat -->
+        <div class="flex-1 flex flex-col gap-3 min-w-0">
+          <!-- MAIN STADIUM PLAY VIEWPORT -->
+          <div class="relative w-full aspect-[16/9] md:aspect-[2.1/1] bg-slate-950 rounded-2xl border border-white/10 overflow-hidden shadow-2xl">
+            <canvas id="game-canvas" width="1000" height="480" class="w-full h-full bg-slate-900"></canvas>
+            
+            <!-- Big Text Goal Announcement Overlay -->
+            <div id="announcement-overlay" class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 scale-50 transition-all duration-300 bg-slate-950/20 backdrop-blur-sm">
+              <div class="flex flex-col items-center">
+                <span id="announcement-main" class="text-6xl md:text-8xl font-black text-transparent bg-clip-text bg-gradient-to-t from-yellow-600 via-yellow-400 to-white tracking-widest italic font-digital drop-shadow-[0_5px_15px_rgba(234,179,8,0.5)]">GOL!</span>
+                <span id="announcement-sub" class="text-sm md:text-lg font-bold text-slate-300 uppercase tracking-widest mt-2 bg-slate-950/80 px-4 py-1.5 rounded-full border border-white/10">Mauro Icardi Skor Yaptı!</span>
+              </div>
+            </div>
+
+            <!-- In-game Pause Overlay Menu -->
+            <div id="pause-overlay" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-950/70 backdrop-blur-md transition-all duration-300 z-30">
+              <div class="w-full max-w-sm bg-slate-900/80 border border-white/10 p-6 rounded-3xl shadow-2xl flex flex-col items-center text-center">
+                <div class="inline-flex p-3.5 bg-cyan-500/10 rounded-2xl border border-cyan-500/30 text-cyan-400 mb-4 shadow-neon-cyan animate-pulse">
+                  <i class="fa-solid fa-gamepad fa-2xl"></i>
+                </div>
+                <h2 class="text-2xl font-black text-slate-100 uppercase tracking-wide" data-i18n="game-paused">Oyun Duraklatıldı</h2>
+                <p class="text-xs text-slate-400 mt-1 uppercase tracking-widest" data-i18n="match-paused">Maç Durduruldu</p>
+                
+                <div class="w-full space-y-3 mt-6">
+                  <button id="btn-pause-resume" class="w-full bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold py-3.5 rounded-xl transition-all shadow-lg text-sm uppercase tracking-wider flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i> <span data-i18n="resume">Devam Et</span>
+                  </button>
+                  <button id="btn-pause-settings" class="w-full bg-slate-950 hover:bg-slate-900 border border-white/15 text-slate-200 font-bold py-3 rounded-xl transition-all text-sm uppercase tracking-wider flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-gear text-cyan-400"></i> <span data-i18n="settings">Ayarlar</span>
+                  </button>
+                  <button id="btn-pause-restart" class="w-full bg-slate-950 hover:bg-slate-900 border border-white/15 text-slate-200 font-bold py-3 rounded-xl transition-all text-sm uppercase tracking-wider flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-right text-yellow-400"></i> <span data-i18n="restart">Yeniden Başlat</span>
+                  </button>
+                  <button id="btn-pause-exit" class="w-full bg-slate-950 hover:bg-slate-900 border border-dashed border-rose-500/30 text-rose-400 hover:text-rose-300 font-bold py-3 rounded-xl transition-all text-sm uppercase tracking-wider flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-house"></i> <span data-i18n="exit-menu">Ana Menüye Dön</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Virtual Mobile Touch Controls Overlay -->
+            <div id="mobile-controls" class="hidden absolute inset-x-0 bottom-0 top-0 pointer-events-none select-none z-20">
+              <!-- Left Corner D-Pad Controls -->
+              <div class="absolute bottom-6 left-6 flex gap-4 pointer-events-auto">
+                <button id="touch-left" class="w-16 h-16 rounded-full bg-slate-950/60 active:bg-cyan-500/25 active:scale-95 active:shadow-[0_0_15px_rgba(6,182,212,0.6)] border border-white/10 flex items-center justify-center text-slate-300 active:text-cyan-400 backdrop-blur-md touch-none">
+                  <i class="fa-solid fa-arrow-left fa-xl"></i>
+                </button>
+                <button id="touch-right" class="w-16 h-16 rounded-full bg-slate-950/60 active:bg-cyan-500/25 active:scale-95 active:shadow-[0_0_15px_rgba(6,182,212,0.6)] border border-white/10 flex items-center justify-center text-slate-300 active:text-cyan-400 backdrop-blur-md touch-none">
+                  <i class="fa-solid fa-arrow-right fa-xl"></i>
+                </button>
+              </div>
+              
+              <!-- Right Corner Action Controls -->
+              <div class="absolute bottom-6 right-6 flex items-end gap-3 pointer-events-auto">
+                <!-- Dash button -->
+                <button id="touch-dash" class="w-12 h-12 rounded-full bg-slate-950/60 active:bg-purple-500/25 active:scale-95 active:shadow-[0_0_15px_rgba(168,85,247,0.6)] border border-white/10 flex items-center justify-center text-slate-400 active:text-purple-400 backdrop-blur-md touch-none mr-1 mb-2">
+                  <i class="fa-solid fa-bolt-lightning fa-md"></i>
+                </button>
+                <!-- Kick button -->
+                <button id="touch-kick" class="w-16 h-16 rounded-full bg-slate-950/60 active:bg-red-500/25 active:scale-95 active:shadow-[0_0_15px_rgba(239,68,68,0.6)] border border-white/10 flex items-center justify-center text-slate-300 active:text-red-400 backdrop-blur-md touch-none mr-1">
+                  <i class="fa-solid fa-soccer-ball fa-xl"></i>
+                </button>
+                <!-- Jump button -->
+                <button id="touch-jump" class="w-[72px] h-[72px] rounded-full bg-gradient-to-tr from-cyan-500/10 to-emerald-500/10 active:from-cyan-500/20 active:to-emerald-500/20 active:scale-95 active:shadow-[0_0_20px_rgba(52,211,153,0.6)] border-2 border-emerald-500/30 active:border-emerald-500/50 flex items-center justify-center text-emerald-300 active:text-emerald-400 backdrop-blur-md touch-none">
+                  <i class="fa-solid fa-arrow-up fa-2xl"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Dashboard Keyboard Guide Overlay for Local Players (Fadeout after 3s) -->
+            <div id="controls-help-overlay" class="absolute bottom-4 left-4 right-4 bg-slate-950/80 backdrop-blur border border-white/15 p-4 rounded-xl flex justify-around text-slate-400 text-xs font-semibold select-none transition-all duration-1000 opacity-100">
+              <div>
+                <span class="font-extrabold text-cyan-400 uppercase tracking-wider block mb-1">Oyuncu 1 Kontrolleri</span>
+                <span>Hareket: <kbd class="bg-slate-900 border border-white/20 px-1.5 py-0.5 rounded text-white font-mono">W,A,S,D</kbd> | Şut: <kbd class="bg-slate-900 border border-white/20 px-1.5 py-0.5 rounded text-white font-mono">F</kbd> / <kbd class="bg-slate-900 border border-white/20 px-1.5 py-0.5 rounded text-white font-mono">Space</kbd> | Dash: <kbd class="bg-slate-900 border border-white/20 px-1.5 py-0.5 rounded text-white font-mono">Shift</kbd></span>
+              </div>
+              <div class="w-px bg-white/10"></div>
+              <div>
+                <span class="font-extrabold text-emerald-400 uppercase tracking-wider block mb-1">Oyuncu 2 Kontrolleri</span>
+                <span>Hareket: <kbd class="bg-slate-900 border border-white/20 px-1.5 py-0.5 rounded text-white font-mono">Yön Tuşları</kbd> | Şut: <kbd class="bg-slate-900 border border-white/20 px-1.5 py-0.5 rounded text-white font-mono">P</kbd> / <kbd class="bg-slate-900 border border-white/20 px-1.5 py-0.5 rounded text-white font-mono">0 (Numpad)</kbd> | Dash: <kbd class="bg-slate-900 border border-white/20 px-1.5 py-0.5 rounded text-white font-mono">Enter</kbd></span>
+              </div>
+            </div>
+
+            <!-- Cooldown Indicators in bottom right/left corners -->
+            <div class="absolute top-4 left-4 flex flex-col gap-1.5 select-none pointer-events-none">
+              <div class="text-[9px] font-black text-cyan-400 uppercase tracking-wider">P1 Dash</div>
+              <div class="w-20 bg-slate-950/80 h-1.5 rounded-full overflow-hidden border border-white/10">
+                <div id="p1-dash-meter" class="bg-cyan-500 h-full rounded-full transition-all duration-100" style="width: 100%"></div>
+              </div>
+            </div>
+            
+            <div class="absolute top-4 right-4 flex flex-col gap-1.5 items-end select-none pointer-events-none">
+              <div class="text-[9px] font-black text-emerald-400 uppercase tracking-wider">P2 Dash</div>
+              <div class="w-20 bg-slate-950/80 h-1.5 rounded-full overflow-hidden border border-white/10">
+                <div id="p2-dash-meter" class="bg-emerald-500 h-full rounded-full transition-all duration-100" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Emojis Action Panel (5 buttons) -->
+          <div class="grid grid-cols-5 gap-2 bg-slate-900/60 backdrop-blur border border-white/10 p-2.5 rounded-2xl shadow-lg select-none">
+            <button id="btn-quick-chat-1" class="quick-chat-btn bg-slate-950 hover:bg-slate-900 border border-white/5 hover:border-pink-500/30 text-slate-300 hover:text-pink-400 font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shrink-0" title="Mutlu Emojisi (Tuş: 1)">
+              <span class="text-base">😄</span> <span class="hidden sm:inline">Mutlu</span>
+            </button>
+            <button id="btn-quick-chat-2" class="quick-chat-btn bg-slate-950 hover:bg-slate-900 border border-white/5 hover:border-red-500/30 text-slate-300 hover:text-red-400 font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shrink-0" title="Kızgın Emojisi (Tuş: 2)">
+              <span class="text-base">😠</span> <span class="hidden sm:inline">Kızgın</span>
+            </button>
+            <button id="btn-quick-chat-3" class="quick-chat-btn bg-slate-950 hover:bg-slate-900 border border-white/5 hover:border-cyan-500/30 text-slate-300 hover:text-cyan-400 font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shrink-0" title="Üzgün Emojisi (Tuş: 3)">
+              <span class="text-base">😭</span> <span class="hidden sm:inline">Üzgün</span>
+            </button>
+            <button id="btn-quick-chat-4" class="quick-chat-btn bg-slate-950 hover:bg-slate-900 border border-white/5 hover:border-yellow-500/30 text-slate-300 hover:text-yellow-400 font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shrink-0" title="Alev Emojisi (Tuş: 4)">
+              <span class="text-base">🔥</span> <span class="hidden sm:inline">Alev</span>
+            </button>
+            <button id="btn-quick-chat-5" class="quick-chat-btn bg-slate-950 hover:bg-slate-900 border border-white/5 hover:border-emerald-500/30 text-slate-300 hover:text-emerald-400 font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shrink-0" title="Havalı Emojisi (Tuş: 5)">
+              <span class="text-base">😎</span> <span class="hidden sm:inline">Havalı</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Column: Scrolling Text Chat & Room Panel (Hidden) -->
+        <div id="game-lobby-chat-panel" class="hidden w-full lg:w-72 bg-slate-900/60 backdrop-blur border border-white/10 p-4 rounded-2xl flex flex-col gap-3 min-h-[300px] lg:min-h-0 select-none shadow-lg">
+          <div class="flex items-center gap-2 border-b border-white/5 pb-2">
+            <i class="fa-solid fa-comments text-cyan-400"></i>
+            <span class="text-xs font-black uppercase tracking-widest text-slate-200">Stadyum Sohbeti</span>
+          </div>
+
+          <!-- Chat messages area -->
+          <div id="lobby-chat-messages" class="flex-1 overflow-y-auto max-h-[160px] lg:max-h-[340px] space-y-2 text-xs pr-1 font-bold">
+            <!-- Messages inserted dynamically -->
+            <div class="text-slate-500 italic text-[11px]">Sohbete hoş geldiniz! Klavyeden 1-6 tuşları ile hızlı sohbet gönderebilirsiniz.</div>
+          </div>
+
+          <!-- Send message form -->
+          <div class="flex gap-2 border-t border-white/5 pt-2 shrink-0">
+            <input type="text" id="input-lobby-chat" placeholder="Bir mesaj yazın..." maxlength="60" class="flex-1 bg-slate-950 border border-white/10 rounded-xl py-2 px-3 text-xs focus:outline-none focus:border-cyan-500 transition-all text-white placeholder-slate-600 font-bold">
+            <button id="btn-lobby-chat-send" class="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition-all flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ==================== 8. MATCH STATISTICS / SUMMARY MODAL ==================== -->
+    <div id="screen-summary" class="hidden w-full max-w-xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col items-center transition-all duration-500 scale-95 opacity-0">
+      
+      <!-- Trophy Icon / Verdict -->
+      <div class="text-center mb-6">
+        <div class="inline-flex p-4 bg-yellow-500/10 rounded-full border border-yellow-500/30 text-yellow-400 mb-3 shadow-neon-gold">
+          <i class="fa-solid fa-trophy fa-3x"></i>
+        </div>
+        <h2 id="summary-verdict" class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-white to-yellow-400 tracking-wide uppercase">TEBRİKLER, KAZANDINIZ!</h2>
+        <p id="summary-score-text" class="text-xl font-bold tracking-widest text-slate-300 font-digital mt-2">5 - 3</p>
+      </div>
+
+      <!-- Rewards Widgets -->
+      <div class="grid grid-cols-2 gap-4 w-full mb-6">
+        <div class="bg-slate-950/60 border border-white/5 p-3 rounded-2xl text-center">
+          <div class="text-xs font-bold text-slate-400 mb-1"><i class="fa-solid fa-coins text-yellow-400 mr-1"></i> Kazanılan Altın</div>
+          <span id="reward-gold" class="text-xl font-black text-yellow-400 tracking-wider">+100</span>
+        </div>
+        <div class="bg-slate-950/60 border border-white/5 p-3 rounded-2xl text-center">
+          <div class="text-xs font-bold text-slate-400 mb-1"><i class="fa-solid fa-circle-up text-cyan-400 mr-1"></i> Kazanılan XP</div>
+          <span id="reward-xp" class="text-xl font-black text-cyan-400 tracking-wider">+40</span>
+        </div>
+      </div>
+
+      <!-- Extended Match Stats Table -->
+      <div class="w-full bg-slate-950/60 border border-white/5 rounded-2xl p-5 mb-8 space-y-4 text-xs font-bold">
+        <h3 class="text-slate-400 uppercase tracking-widest border-b border-white/5 pb-2 text-center">Maç İstatistikleri</h3>
+        
+        <!-- Possession -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-slate-300">
+            <span>P1 Possession</span>
+            <span>P2 Possession</span>
+          </div>
+          <div class="w-full bg-slate-900 h-2.5 rounded-full overflow-hidden flex">
+            <div id="stat-possession-p1" class="bg-cyan-500 h-full" style="width: 55%"></div>
+            <div id="stat-possession-p2" class="bg-emerald-500 h-full" style="width: 45%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span id="possession-val-p1">55%</span>
+            <span id="possession-val-p2">45%</span>
+          </div>
+        </div>
+
+        <!-- Total Shots -->
+        <div class="flex justify-between items-center py-1.5 border-b border-white/5 text-slate-300">
+          <span id="summary-shots-p1" class="text-cyan-400 font-digital text-sm">12</span>
+          <span class="text-slate-500 uppercase tracking-wider">Toplam Şut</span>
+          <span id="summary-shots-p2" class="text-emerald-400 font-digital text-sm">8</span>
+        </div>
+
+        <!-- Shots on Target -->
+        <div class="flex justify-between items-center py-1.5 border-b border-white/5 text-slate-300">
+          <span id="summary-sot-p1" class="text-cyan-400 font-digital text-sm">8</span>
+          <span class="text-slate-500 uppercase tracking-wider">İsabetli Şut</span>
+          <span id="summary-sot-p2" class="text-emerald-400 font-digital text-sm">5</span>
+        </div>
+
+        <!-- Powers Activated -->
+        <div class="flex justify-between items-center py-1.5 text-slate-300">
+          <span id="summary-powers-p1" class="text-cyan-400 font-digital text-sm">3</span>
+          <span class="text-slate-500 uppercase tracking-wider">Güç Tüketimi</span>
+          <span id="summary-powers-p2" class="text-emerald-400 font-digital text-sm">2</span>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="flex gap-4 w-full">
+        <button id="btn-summary-home" class="flex-1 bg-slate-950 hover:bg-slate-900 border border-white/5 py-3.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2">
+          <i class="fa-solid fa-house"></i> Ana Menü
+        </button>
+        <button id="btn-summary-rematch" class="flex-1 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-black py-3.5 rounded-xl font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-neon-cyan">
+          Yeniden Oyna <i class="fa-solid fa-rotate-right"></i>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+
+  <!-- ==================== DAILY REWARDS MODAL ==================== -->
+  <div id="modal-daily" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md transition-all duration-300 opacity-0">
+    <div class="w-full max-w-xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col max-h-[90vh] transition-all duration-300 transform scale-95">
+      
+      <!-- Modal Header -->
+      <div class="flex justify-between items-center pb-4 border-b border-white/5 mb-6">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-pink-500/10 rounded-xl text-pink-400 border border-pink-500/20 shadow-neon-cyan/20">
+            <i class="fa-solid fa-calendar-check fa-lg animate-pulse"></i>
+          </div>
+          <div>
+            <h2 class="text-xl font-black text-slate-100 tracking-wide uppercase">Günlük Giriş Ödülleri</h2>
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-bold">Her gün giriş yaparak hediyeleri toplayın!</p>
+          </div>
+        </div>
+        <button id="btn-daily-close" class="text-slate-400 hover:text-slate-200 bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-all">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Streak info banner -->
+      <div class="bg-slate-950/40 border border-white/5 p-4 rounded-2xl mb-6 flex justify-between items-center text-xs">
+        <div>
+          <span class="text-slate-400 font-bold uppercase">Mevcut Seri:</span>
+          <span id="daily-streak-count" class="text-pink-400 font-black text-sm ml-1">0 Gün</span>
+        </div>
+        <div class="text-[10px] text-slate-500 uppercase tracking-wider font-bold">Her 24 saatte bir yeni hak açılır.</div>
+      </div>
+
+      <!-- Daily Grid (Day 1 - 7) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" id="daily-rewards-grid">
+        <!-- Will be dynamically populated with claims cards -->
+      </div>
+
+      <!-- Action Button -->
+      <button id="btn-daily-claim" class="w-full bg-gradient-to-r from-pink-500 to-yellow-500 hover:from-pink-400 hover:to-yellow-400 text-slate-950 font-black py-4 rounded-xl font-bold uppercase tracking-widest transition-all shadow-neon-gold flex items-center justify-center gap-2">
+        <i class="fa-solid fa-gift fa-lg"></i> Bugünü Al
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== COSMETIC SHOP MODAL ==================== -->
+  <div id="modal-shop" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md transition-all duration-300 opacity-0">
+    <div class="w-full max-w-2xl bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col max-h-[90vh] transition-all duration-300 transform scale-95">
+      
+      <!-- Modal Header -->
+      <div class="flex justify-between items-center pb-4 border-b border-white/5 mb-6">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-yellow-500/10 rounded-xl text-yellow-400 border border-yellow-500/20">
+            <i class="fa-solid fa-bag-shopping fa-lg"></i>
+          </div>
+          <div>
+            <h2 class="text-xl font-black text-slate-100 tracking-wide uppercase">Kozmetik Mağazası</h2>
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-bold">Karakterinizi şapkalar, kramponlar ve özel şut izleriyle özelleştirin!</p>
+          </div>
+        </div>
+        <!-- Gold Balance Inside Shop -->
+        <div class="flex items-center gap-4">
+          <div class="bg-yellow-500/10 border border-yellow-500/30 px-3.5 py-1.5 rounded-2xl flex items-center gap-1.5">
+            <i class="fa-solid fa-coins text-yellow-400 text-xs"></i>
+            <span id="shop-gold-balance" class="text-sm font-black text-yellow-400 tracking-wider">500</span>
+          </div>
+          <button id="btn-shop-close" class="text-slate-400 hover:text-slate-200 bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-all">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Category Tabs -->
+      <div class="grid grid-cols-3 gap-2 bg-slate-950/60 p-1 rounded-xl border border-white/5 mb-6 shrink-0">
+        <button id="tab-shop-hats" class="shop-tab-btn active-tab py-2 text-xs font-black rounded-lg border border-transparent transition-all uppercase flex items-center justify-center gap-1.5 text-slate-200">
+          <i class="fa-solid fa-hat-cowboy text-pink-400"></i> Şapkalar
+        </button>
+        <button id="tab-shop-boots" class="shop-tab-btn py-2 text-xs font-black rounded-lg border border-transparent transition-all uppercase flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200">
+          <i class="fa-solid fa-socks text-cyan-400"></i> Kramponlar
+        </button>
+        <button id="tab-shop-trails" class="shop-tab-btn py-2 text-xs font-black rounded-lg border border-transparent transition-all uppercase flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200">
+          <i class="fa-solid fa-wand-magic-sparkles text-yellow-400"></i> Şut İzleri
+        </button>
+      </div>
+
+      <!-- Shop Items List (Scroll Container) -->
+      <div class="flex-1 overflow-y-auto pr-1 min-h-[300px] max-h-[450px]" id="shop-items-container">
+        <!-- Will be populated dynamically based on selected tab -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 8. FRIENDS MANAGEMENT MODAL ==================== -->
+  <div id="modal-friends" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md transition-all duration-300 opacity-0">
+    <div class="w-full max-w-lg bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col max-h-[90vh] transition-all duration-300 transform scale-95">
+      
+      <!-- Modal Header -->
+      <div class="flex justify-between items-center pb-4 border-b border-white/5 mb-6">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-emerald-500/10 rounded-xl text-emerald-400">
+            <i class="fa-solid fa-users-gear fa-lg"></i>
+          </div>
+          <div>
+            <h2 class="text-xl font-black text-slate-100 tracking-wide uppercase" data-i18n="friends-list-title">Arkadaşlarım</h2>
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-bold" data-i18n="friends-list-subtitle">Kayıtlı Arkadaş Listesi</p>
+          </div>
+        </div>
+        <button id="btn-friends-close" class="text-slate-400 hover:text-slate-200 bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-all">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Add Friend Box -->
+      <div class="bg-slate-950/40 border border-white/5 p-4 rounded-2xl mb-6 space-y-4">
+        <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest" data-i18n="add-friend-header">Yeni Arkadaş Ekle</h3>
+        
+        <div class="flex flex-col sm:flex-row gap-3">
+          <!-- Name input -->
+          <div class="relative flex-1">
+            <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+            <input type="text" id="input-friend-name" placeholder="Arkadaş Adı..." class="w-full bg-slate-950/80 border border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-xs focus:outline-none focus:border-cyan-500 transition-all text-white placeholder-slate-600 font-bold">
+          </div>
+          
+          <!-- Team selector for friend -->
+          <div class="flex gap-1 items-center bg-slate-950/80 border border-white/10 p-1 rounded-xl shrink-0">
+            <button type="button" data-friend-team="GS" class="friend-team-btn w-7 h-7 rounded-lg bg-red-600/30 text-red-500 border border-red-500/40 flex items-center justify-center text-xs font-black transition-all">GS</button>
+            <button type="button" data-friend-team="FB" class="friend-team-btn w-7 h-7 rounded-lg text-slate-500 hover:text-blue-400 flex items-center justify-center text-xs font-bold transition-all">FB</button>
+            <button type="button" data-friend-team="BJK" class="friend-team-btn w-7 h-7 rounded-lg text-slate-500 hover:text-slate-300 flex items-center justify-center text-xs font-bold transition-all">BJK</button>
+            <button type="button" data-friend-team="TS" class="friend-team-btn w-7 h-7 rounded-lg text-slate-500 hover:text-sky-400 flex items-center justify-center text-xs font-bold transition-all">TS</button>
+          </div>
+
+          <button id="btn-friend-add" class="bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black py-2.5 px-5 rounded-xl text-xs uppercase tracking-wider transition-all shrink-0 shadow-neon-green/30 flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-user-plus"></i> <span data-i18n="add-btn">Ekle</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Friends List scroll container -->
+      <div class="flex-1 overflow-y-auto pr-1 min-h-[200px] max-h-[350px] space-y-2" id="friends-list-container">
+        <!-- Dynamically populated rows go here -->
+        <div class="text-center py-8 text-slate-500 font-bold text-xs" data-i18n="no-friends">
+          <i class="fa-solid fa-users-slash fa-2x mb-2 text-slate-600 block"></i>
+          Henüz hiç arkadaş eklenmemiş.
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== DETAILED PROFILE MODAL ==================== -->
+  <div id="modal-profile" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md transition-all duration-300 opacity-0">
+    <div class="w-full max-w-lg bg-slate-900/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col max-h-[90vh] transition-all duration-300 transform scale-95">
+      
+      <!-- Modal Header -->
+      <div class="flex justify-between items-center pb-4 border-b border-white/5 mb-6">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-cyan-500/10 rounded-xl text-cyan-400 border border-cyan-500/20">
+            <i class="fa-solid fa-address-card fa-lg"></i>
+          </div>
+          <div>
+            <h2 class="text-xl font-black text-slate-100 tracking-wide uppercase">Oyuncu Profili</h2>
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-bold">Detaylı İstatistikleriniz ve Başarılarınız</p>
+          </div>
+        </div>
+        <button id="btn-profile-close" class="text-slate-400 hover:text-slate-200 bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-all">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="flex-1 overflow-y-auto space-y-6 pr-1">
+        <!-- Main Stats Grid -->
+        <div class="grid grid-cols-2 gap-4">
+          <!-- Level Details -->
+          <div class="bg-slate-950/40 border border-white/5 p-4 rounded-2xl flex flex-col justify-between">
+            <div>
+              <span class="text-[10px] text-slate-500 uppercase tracking-wider block font-bold">Mevcut Seviye</span>
+              <span id="modal-profile-level" class="text-3xl font-black text-cyan-400 font-digital tracking-widest">LV.1</span>
+            </div>
+            <div class="w-full mt-3">
+              <div class="flex justify-between text-[10px] text-slate-400 font-bold mb-1">
+                <span>XP Gelişimi</span>
+                <span id="modal-profile-xp-text">0 / 100</span>
+              </div>
+              <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden border border-white/5">
+                <div id="modal-profile-xp-bar" class="bg-gradient-to-r from-cyan-500 to-emerald-500 h-full rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Trophy details -->
+          <div class="bg-slate-950/40 border border-white/5 p-4 rounded-2xl flex flex-col justify-between">
+            <div>
+              <span class="text-[10px] text-slate-500 uppercase tracking-wider block font-bold">Toplam Kupa</span>
+              <span id="modal-profile-trophies" class="text-3xl font-black text-yellow-400 font-digital tracking-widest">0 🏆</span>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-normal mt-2">Kupa kazanmak için rakiplerini mağlup et! (Galibiyet başına 15 kupa)</p>
+          </div>
+        </div>
+
+        <!-- Extended Stats Table -->
+        <div class="bg-slate-950/60 border border-white/5 rounded-2xl p-5 space-y-3.5 text-xs font-bold">
+          <h3 class="text-slate-400 uppercase tracking-widest border-b border-white/5 pb-2 text-left">Detaylı Maç İstatistikleri</h3>
+          
+          <div class="flex justify-between py-1 border-b border-white/5 text-slate-300">
+            <span class="text-slate-500 uppercase tracking-wider">Galibiyetler (Wins):</span>
+            <span id="modal-profile-wins-val" class="text-emerald-400 text-sm">0</span>
+          </div>
+
+          <div class="flex justify-between py-1 border-b border-white/5 text-slate-300">
+            <span class="text-slate-500 uppercase tracking-wider">Mağlubiyetler (Losses):</span>
+            <span id="modal-profile-losses-val" class="text-red-400 text-sm">0</span>
+          </div>
+
+          <div class="flex justify-between py-1 border-b border-white/5 text-slate-300">
+            <span class="text-slate-500 uppercase tracking-wider">Kazanma Oranı (Win Rate):</span>
+            <span id="modal-profile-winrate-val" class="text-cyan-400 text-sm">0%</span>
+          </div>
+
+          <div class="flex justify-between py-1 text-slate-300">
+            <span class="text-slate-500 uppercase tracking-wider">Mevcut Kozmetikler:</span>
+            <span id="modal-profile-cosmetics-val" class="text-yellow-400 text-sm">Klasik Takım</span>
+          </div>
+        </div>
+
+        <!-- Trophy Achievements Section -->
+        <div class="space-y-3">
+          <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest">Kupa Koleksiyonu</h3>
+          <div class="grid grid-cols-5 gap-2 text-center" id="modal-profile-achievements">
+            <!-- Dynamic achievements with cups -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GOOGLE LOGIN SELECTOR MODAL ==================== -->
+  <div id="modal-google" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 backdrop-blur-md transition-all duration-300 opacity-0">
+    <div class="w-full max-w-sm bg-slate-900 border border-white/10 rounded-3xl shadow-2xl flex flex-col overflow-hidden transition-all duration-300 transform scale-95">
+      
+      <!-- Modal Header - Google branded -->
+      <div class="flex items-center justify-between px-6 pt-6 pb-4 border-b border-white/5">
+        <div class="flex items-center gap-3">
+          <svg class="w-6 h-6" viewBox="0 0 24 24">
+            <path fill="#EA4335" d="M12 5.04c1.66 0 3.2.57 4.38 1.69l3.27-3.27C17.67 1.48 14.99 1 12 1 7.35 1 3.39 3.65 1.5 7.5l3.87 3C6.31 7.55 8.94 5.04 12 5.04z"/>
+            <path fill="#4285F4" d="M23.49 12.27c0-.81-.07-1.59-.2-2.34H12v4.43h6.43c-.28 1.47-1.11 2.71-2.36 3.55l3.66 2.84c2.14-1.97 3.39-4.88 3.39-8.48z"/>
+            <path fill="#FBBC05" d="M5.37 14.5c-.24-.72-.37-1.49-.37-2.3s.13-1.58.37-2.3L1.5 6.9C.54 8.82 0 10.97 0 13.2s.54 4.38 1.5 6.3l3.87-3z"/>
+            <path fill="#34A853" d="M12 23c3.24 0 5.97-1.07 7.96-2.91l-3.66-2.84c-1.01.68-2.31 1.09-4.3 1.09-3.06 0-5.69-2.51-6.63-5.46l-3.87 3C3.39 20.35 7.35 23 12 23z"/>
+          </svg>
+          <div>
+            <h2 class="text-sm font-bold text-slate-100">Google ile Giriş Yap</h2>
+            <p class="text-[10px] text-slate-400">Bir hesap seçin</p>
+          </div>
+        </div>
+        <button id="btn-google-close" class="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-slate-200 transition-all">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      </div>
+
+      <!-- Dynamic Accounts List (populated by JS) -->
+      <div id="google-accounts-list" class="py-2 max-h-[340px] overflow-y-auto">
+        <!-- Loading state -->
+        <div id="google-accounts-loading" class="flex flex-col items-center justify-center py-10 gap-3">
+          <div class="w-10 h-10 rounded-full border-2 border-cyan-500/30 border-t-cyan-500 animate-spin"></div>
+          <span class="text-xs text-slate-400 font-semibold">Hesaplar yükleniyor...</span>
+        </div>
+        <!-- Accounts inserted here by JS -->
+        <div id="google-accounts-rendered" class="hidden"></div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-4 pb-4 pt-2 border-t border-white/5 flex flex-col gap-2">
+        <!-- Add another account button -->
+        <button id="btn-google-add-account" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-slate-300 hover:bg-white/5 transition-all">
+          <div class="w-8 h-8 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center">
+            <i class="fa-solid fa-plus text-xs text-slate-400"></i>
+          </div>
+          <span class="font-semibold text-sm">Başka bir hesap kullan</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification system container -->
+  <div id="toast-container" class="fixed top-6 right-6 z-50 flex flex-col gap-3 pointer-events-none max-w-sm w-full"></div>
+
+  <!-- Portrait Orientation Warning Overlay (Mobile Landscape Lock Reminder) -->
+  <div id="orientation-warning" class="hidden fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-slate-950 p-6 text-center select-none">
+    <div class="max-w-xs bg-slate-900/80 backdrop-blur-xl border border-yellow-500/20 p-8 rounded-3xl shadow-2xl flex flex-col items-center">
+      <div class="inline-flex p-4 bg-yellow-500/10 rounded-full border border-yellow-500/30 text-yellow-400 mb-4 shadow-[0_0_15px_rgba(234,179,8,0.3)] animate-bounce">
+        <i class="fa-solid fa-rotate fa-3x"></i>
+      </div>
+      <h2 class="text-xl font-black text-slate-100 uppercase tracking-wide" data-i18n="rotate-title">Ekranı Döndürün</h2>
+      <p class="text-xs text-slate-300 mt-4 leading-relaxed font-sans" data-i18n="rotate-desc">
+        Kafa Topu stadyumuna çıkmak için lütfen telefonunuzu yatay (landscape) konuma getirin.
+      </p>
+    </div>
+  </div>
+
+  <!-- Main client app coordinator scripts -->
+  <script type="module" src="app.js?v=1.4"></script>
+</body>
+</html>

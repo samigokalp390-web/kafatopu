@@ -1,0 +1,323 @@
+/* 
+ * 2D Kafa Topu (Head Ball) - Core Styles
+ * Expert Full-Stack Developer Edition
+ */
+
+/* Core HTML & Body Settings */
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-family: 'Outfit', sans-serif;
+  background-color: #020617; /* deep slate-950 */
+}
+
+/* Glassmorphism Frosted Glass Panels */
+.glass-panel {
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+/* Custom Electronic Font Shadow */
+.digital-glow-cyan {
+  text-shadow: 0 0 10px rgba(6, 182, 212, 0.8), 0 0 20px rgba(6, 182, 212, 0.4);
+}
+.digital-glow-green {
+  text-shadow: 0 0 10px rgba(34, 197, 94, 0.8), 0 0 20px rgba(34, 197, 94, 0.4);
+}
+.digital-glow-yellow {
+  text-shadow: 0 0 10px rgba(234, 179, 8, 0.8), 0 0 20px rgba(234, 179, 8, 0.4);
+}
+
+/* Premium Dark Sci-fi Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.3);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(6, 182, 212, 0.4); /* glowing cyan hover */
+  box-shadow: 0 0 8px rgba(6, 182, 212, 0.6);
+}
+
+/* Button & Card Micro-Animations */
+button {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+button:active {
+  transform: scale(0.96) !important;
+}
+
+/* Team Selection Styling States */
+.team-select-btn {
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background-color: rgba(15, 23, 42, 0.4);
+}
+
+.team-select-btn.active-GS {
+  background-color: rgba(234, 179, 8, 0.15);
+  border-color: rgba(234, 179, 8, 0.5);
+  color: #eab308; /* gold */
+  box-shadow: 0 0 12px rgba(234, 179, 8, 0.2);
+}
+
+.team-select-btn.active-FB {
+  background-color: rgba(30, 64, 175, 0.15);
+  border-color: rgba(30, 64, 175, 0.5);
+  color: #3b82f6; /* blue */
+  box-shadow: 0 0 12px rgba(30, 64, 175, 0.2);
+}
+
+.team-select-btn.active-BJK {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff; /* white */
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.1);
+}
+
+.team-select-btn.active-TS {
+  background-color: rgba(14, 165, 233, 0.15);
+  border-color: rgba(14, 165, 233, 0.5);
+  color: #38bdf8; /* sky */
+  box-shadow: 0 0 12px rgba(14, 165, 233, 0.2);
+}
+
+/* Difficulty Buttons Active States */
+.diff-btn.active-easy {
+  background-color: rgba(34, 197, 94, 0.2);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: #22c55e;
+}
+.diff-btn.active-normal {
+  background-color: rgba(6, 182, 212, 0.2);
+  border-color: rgba(6, 182, 212, 0.4);
+  color: #06b6d4;
+}
+.diff-btn.active-legend {
+  background-color: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #ef4444;
+}
+
+/* Time Settings active state */
+.time-btn.active-time {
+  background-color: rgba(234, 179, 8, 0.2);
+  border-color: rgba(234, 179, 8, 0.4);
+  color: #eab308;
+}
+
+/* HUD Text flashing when critical */
+.timer-warning {
+  color: #ef4444 !important;
+  animation: flash-red 1s infinite alternate;
+}
+
+@keyframes flash-red {
+  0% { opacity: 1; text-shadow: 0 0 12px rgba(239, 68, 68, 0.8); }
+  100% { opacity: 0.4; text-shadow: none; }
+}
+
+/* Pulse Glow for Powerups and Goalposts */
+@keyframes neonPulse {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.4), inset 0 0 8px rgba(6, 182, 212, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(6, 182, 212, 0.8), inset 0 0 15px rgba(6, 182, 212, 0.4);
+  }
+}
+
+.glowing-hud-panel {
+  animation: neonPulse 2s infinite ease-in-out;
+}
+
+/* Auth username field dynamic slide transition classes */
+.auth-field-visible {
+  max-height: 90px !important;
+  opacity: 1 !important;
+  margin-bottom: 1rem !important;
+}
+
+/* Glassmorphic Neon Toast Notifications */
+.custom-toast {
+  pointer-events: auto;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 14px 20px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  transform: translateX(120%);
+  opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease;
+}
+
+.custom-toast.toast-show {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.custom-toast.toast-hide {
+  transform: translateY(-20px);
+  opacity: 0;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.custom-toast-success {
+  border-color: rgba(34, 197, 94, 0.4);
+  box-shadow: 0 0 15px rgba(34, 197, 94, 0.15), 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.custom-toast-error {
+  border-color: rgba(239, 68, 68, 0.4);
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.15), 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.custom-toast-info {
+  border-color: rgba(6, 182, 212, 0.4);
+  box-shadow: 0 0 15px rgba(6, 182, 212, 0.15), 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Settings Button Active/Inactive States */
+.active-settings-btn {
+  background: rgba(6, 182, 212, 0.25) !important;
+  border: 1px solid rgba(6, 182, 212, 0.5) !important;
+  color: #22d3ee !important; /* cyan-400 */
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.3) !important;
+}
+
+.inactive-settings-btn {
+  background: rgba(15, 23, 42, 0.6) !important;
+  border: 1px solid rgba(255, 255, 255, 0.05) !important;
+  color: #94a3b8 !important; /* slate-400 */
+}
+
+/* Premium Range Slider styling for volume */
+#settings-volume {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  width: 100%;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  height: 8px;
+  border-radius: 9999px;
+  outline: none;
+  transition: all 0.3s;
+}
+
+#settings-volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #06b6d4;
+  cursor: pointer;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.8);
+  transition: transform 0.15s, background-color 0.15s;
+}
+
+#settings-volume::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+  background: #22d3ee;
+}
+
+#settings-volume::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #06b6d4;
+  cursor: pointer;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.8);
+  transition: transform 0.15s, background-color 0.15s;
+}
+
+#settings-volume::-moz-range-thumb:hover {
+  transform: scale(1.2);
+  background: #22d3ee;
+}
+
+/* Mobile landscape orientation query lock */
+@media (max-width: 1024px) and (orientation: portrait) {
+  #orientation-warning {
+    display: flex !important;
+  }
+}
+
+/* Touch controls active & scale rules */
+#mobile-controls button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Responsive adjustments for game hud and containers on smaller mobile landscape viewports */
+@media (max-height: 520px) {
+  #screen-game {
+    max-width: 95% !important;
+  }
+  #superpower-active-hud {
+    margin-bottom: 0.25rem !important;
+    padding: 0.25rem 1rem !important;
+  }
+  /* make menus compact */
+  #screen-menu, #screen-settings, #screen-char-select, #screen-upgrades, #screen-leaderboard {
+    padding: 1.25rem 2rem !important;
+    gap: 0.5rem !important;
+    max-height: 96vh !important;
+    overflow-y: auto !important;
+  }
+  h1 {
+    font-size: 1.5rem !important;
+  }
+  h2 {
+    font-size: 1.25rem !important;
+  }
+}
+
+/* Custom Keyboard Rebind Button Pulse Style */
+.rebind-active-pulse {
+  animation: pulse-border 1s infinite alternate;
+  background: rgba(239, 68, 68, 0.2) !important;
+  border-color: #ef4444 !important;
+  color: #ef4444 !important;
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.5) !important;
+}
+
+@keyframes pulse-border {
+  from {
+    box-shadow: 0 0 5px rgba(239, 68, 68, 0.3);
+    transform: scale(1.0);
+  }
+  to {
+    box-shadow: 0 0 15px rgba(239, 68, 68, 0.8);
+    transform: scale(1.03);
+  }
+}
+
+

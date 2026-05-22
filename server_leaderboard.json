@@ -1,0 +1,51 @@
+[
+  {
+    "name": "Sergen Yalçın",
+    "wins": 87,
+    "gold": 12500,
+    "xp": 9500,
+    "team": "BJK"
+  },
+  {
+    "name": "Mauro Icardi",
+    "wins": 79,
+    "gold": 10400,
+    "xp": 8800,
+    "team": "GS"
+  },
+  {
+    "name": "Dusan Tadic",
+    "wins": 72,
+    "gold": 9800,
+    "xp": 8100,
+    "team": "FB"
+  },
+  {
+    "name": "Edin Dzeko",
+    "wins": 65,
+    "gold": 8200,
+    "xp": 7200,
+    "team": "FB"
+  },
+  {
+    "name": "Fernando Muslera",
+    "wins": 61,
+    "gold": 7500,
+    "xp": 6800,
+    "team": "GS"
+  },
+  {
+    "name": "Edin Visca",
+    "wins": 54,
+    "gold": 6400,
+    "xp": 5900,
+    "team": "TS"
+  },
+  {
+    "name": "Vincent Aboubakar",
+    "wins": 48,
+    "gold": 5100,
+    "xp": 5100,
+    "team": "BJK"
+  }
+]
